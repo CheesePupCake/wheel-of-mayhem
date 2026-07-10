@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#120B2E">
+<title>Wheel of Mayhem — Player</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Archivo:wght@400;600;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --stage:#120B2E; --stage-deep:#0A0620;
+  --curtain:#C41230; --gold:#FFC72C; --gold-hot:#FFE082;
+  --magenta:#FF2D78; --teal:#1FA8E0; --cream:#FFF6E5;
+  --panel:#1B1140; --panel-edge:#3A2570; --toxic:#7CFF3D;
+  --disp:'Bungee','Arial Black',sans-serif;
+  --body:'Archivo','Segoe UI',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overscroll-behavior:none}
+body{
+  font-family:var(--body);color:var(--cream);
+  background:radial-gradient(800px 600px at 50% 0%,#241454,transparent 60%),
+             linear-gradient(180deg,var(--stage),var(--stage-deep));
+  display:flex;flex-direction:column;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+/* logo bar */
+header{
+  flex:none;text-align:center;padding:10px 12px 12px;
+  background:linear-gradient(180deg,#2A1856,#160C38);
+  border-bottom:3px solid var(--gold);position:relative;
+}
+header::after{
+  content:"";position:absolute;left:10px;right:10px;bottom:4px;height:6px;
+  background-image:radial-gradient(circle 3px,var(--gold-hot) 40%,rgba(255,199,44,.15) 60%,transparent 62%);
+  background-size:18px 6px;background-repeat:repeat-x;animation:chase 1s steps(2) infinite;
+}
+@keyframes chase{50%{background-position-x:9px}}
+header h1{font-family:var(--disp);font-size:26px;letter-spacing:2px;color:var(--gold);
+  text-shadow:0 2px 0 #7A4E00,0 4px 0 #4A2E00,0 0 22px rgba(255,199,44,.5)}
+header p{font-weight:900;letter-spacing:3px;font-size:9px;color:var(--magenta);text-transform:uppercase}
+#me{
+  position:absolute;right:10px;top:10px;display:flex;align-items:center;gap:6px;
+  background:#0E0828aa;border:1px solid var(--panel-edge);border-radius:20px;padding:3px 9px 3px 4px;
+  font-size:11px;font-weight:900;max-width:44vw;
+}
+#me .f{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:13px;
+  background:radial-gradient(circle at 35% 30%,hsl(var(--h) 90% 72%),hsl(var(--h) 80% 45%))}
+#me .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* join gate */
+#gate{
+  position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:22px;
+  background:linear-gradient(180deg,var(--stage),var(--stage-deep));
+}
+#gate.hide{display:none}
+.gcard{width:100%;max-width:380px;text-align:center}
+.gcard .logo{font-family:var(--disp);font-size:38px;color:var(--gold);letter-spacing:2px;
+  text-shadow:0 3px 0 #7A4E00,0 6px 0 #4A2E00,0 0 30px rgba(255,199,44,.5)}
+.gcard .tag{font-family:var(--disp);font-size:13px;color:var(--magenta);letter-spacing:3px;margin-bottom:26px}
+.field{margin-bottom:12px;text-align:left}
+.field label{display:block;font-size:10px;font-weight:900;letter-spacing:2px;color:var(--gold);
+  text-transform:uppercase;margin-bottom:5px}
+input{
+  width:100%;background:#0E0828;color:var(--cream);border:2px solid var(--panel-edge);
+  border-radius:12px;font-family:var(--body);font-size:17px;font-weight:700;padding:13px 14px;
+}
+input:focus{outline:none;border-color:var(--gold)}
+#codeIn{font-family:var(--disp);letter-spacing:8px;text-align:center;text-transform:uppercase}
+#joinBtn{
+  width:100%;margin-top:8px;font-family:var(--disp);font-size:22px;letter-spacing:2px;color:#fff;
+  padding:15px;background:linear-gradient(180deg,#FF5A52,var(--curtain) 55%,#8E0B22);
+  border:none;border-radius:14px;box-shadow:0 6px 0 #5E0716;cursor:pointer;
+}
+#joinBtn:active{transform:translateY(4px);box-shadow:0 2px 0 #5E0716}
+#gerr{color:#FF7B8A;font-size:13px;font-weight:700;margin-top:12px;min-height:18px}
+
+/* wheel status strip */
+#strip{
+  flex:none;padding:8px 12px;font-size:12px;font-weight:900;text-align:center;
+  background:#0E0828;border-bottom:1px solid var(--panel-edge);color:#8E7CC8;letter-spacing:1px;
+}
+#strip.spin{color:var(--gold);animation:pulse .7s ease-in-out infinite alternate}
+#strip.win{color:var(--toxic)}
+@keyframes pulse{to{opacity:.55}}
+
+/* target picker */
+#targets{
+  flex:none;display:flex;gap:8px;overflow-x:auto;padding:10px 12px;
+  border-bottom:1px solid var(--panel-edge);scrollbar-width:none;
+}
+#targets::-webkit-scrollbar{display:none}
+#targets:empty::after{content:"No other players yet";color:#6B5AA0;font-size:12px;font-weight:700;padding:8px}
+.tgt{
+  flex:none;width:62px;text-align:center;cursor:pointer;opacity:.55;transition:opacity .15s,transform .15s;
+}
+.tgt.sel{opacity:1;transform:translateY(-2px)}
+.tgt .f{
+  width:46px;height:46px;margin:0 auto;border-radius:50%;display:grid;place-items:center;font-size:24px;
+  background:radial-gradient(circle at 35% 30%,hsl(var(--h) 90% 72%),hsl(var(--h) 80% 45%));
+  border:3px solid transparent;
+}
+.tgt.sel .f{border-color:var(--gold);box-shadow:0 0 16px rgba(255,199,44,.6)}
+.tgt .n{font-size:9px;font-weight:900;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tgtHint{flex:none;align-self:center;font-size:10px;font-weight:900;color:#6B5AA0;letter-spacing:1px;
+  text-transform:uppercase;padding-right:4px}
+
+/* mayhem grid */
+#grid{
+  flex:1;min-height:0;overflow-y:auto;
+  display:grid;grid-template-columns:repeat(3,1fr);gap:9px;padding:12px;align-content:start;
+}
+.mb{
+  position:relative;aspect-ratio:1;border:none;border-radius:16px;cursor:pointer;
+  background:linear-gradient(180deg,#2A1856,#160C38);
+  border:2px solid var(--panel-edge);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  color:var(--cream);font-family:var(--body);overflow:hidden;
+  transition:transform .07s,border-color .15s;
+}
+.mb:active{transform:scale(.94)}
+.mb .ico{font-size:30px;line-height:1;filter:drop-shadow(0 2px 4px rgba(0,0,0,.5))}
+.mb .lb{font-size:9px;font-weight:900;letter-spacing:.3px;text-transform:uppercase;text-align:center;padding:0 2px}
+.mb[data-aoe="1"]{border-color:#8E3AE0}
+.mb[data-aoe="1"] .lb{color:#D9A6FF}
+.mb.cool{pointer-events:none}
+.mb .cd{
+  position:absolute;inset:0;background:rgba(6,3,20,.82);
+  display:grid;place-items:center;font-family:var(--disp);font-size:20px;color:var(--gold);
+}
+.mb .cdbar{position:absolute;left:0;bottom:0;height:4px;background:var(--gold);width:100%}
+.mb.flash{animation:mbFlash .3s}
+@keyframes mbFlash{50%{border-color:var(--gold);box-shadow:0 0 20px rgba(255,199,44,.6)}}
+
+/* chat */
+#chatWrap{flex:none;border-top:2px solid var(--panel-edge);background:#0E0828}
+#chat{height:132px;overflow-y:auto;padding:8px 10px;display:flex;flex-direction:column;gap:5px}
+#chat::-webkit-scrollbar{width:6px}
+#chat::-webkit-scrollbar-thumb{background:#3A2570;border-radius:6px}
+.msg{font-size:13px;line-height:1.35;word-break:break-word}
+.msg .who{font-weight:900;color:var(--gold)}
+.msg.sys{color:#8E7CC8;font-style:italic;font-size:12px}
+.msg.fx{color:#FFB0CC;font-size:12px;font-weight:700}
+.msg.fx b{color:var(--gold)}
+#chatBar{display:flex;gap:8px;padding:8px 10px;border-top:1px solid var(--panel-edge)}
+#chatIn{flex:1;font-size:15px;padding:11px 12px;border-radius:22px}
+#sendBtn{
+  flex:none;width:52px;border:none;border-radius:22px;cursor:pointer;font-size:19px;
+  background:linear-gradient(180deg,var(--gold-hot),var(--gold));box-shadow:0 3px 0 #9C7200;
+}
+#sendBtn:active{transform:translateY(2px);box-shadow:0 1px 0 #9C7200}
+
+#dc{
+  position:fixed;left:50%;bottom:14px;transform:translateX(-50%);
+  background:var(--curtain);color:#fff;font-weight:900;font-size:12px;
+  padding:8px 16px;border-radius:20px;z-index:90;display:none;
+}
+#dc.show{display:block}
+</style>
+</head>
+<body>
+
+<div id="gate">
+  <div class="gcard">
+    <div class="logo">SPINNR</div>
+    <div class="tag">WHEEL OF MAYHEM</div>
+    <div class="field">
+      <label for="codeIn">Room code</label>
+      <input id="codeIn" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="ABCD">
+    </div>
+    <div class="field">
+      <label for="nameIn">Your name</label>
+      <input id="nameIn" maxlength="18" autocomplete="off" placeholder="Enter your name">
+    </div>
+    <button id="joinBtn">JOIN</button>
+    <div id="gerr"></div>
+  </div>
+</div>
+
+<header>
+  <h1>SPINNR</h1>
+  <p>Wheel of Mayhem</p>
+  <div id="me"><span class="f" id="meFace">🎲</span><span class="n" id="meName">—</span></div>
+</header>
+
+<div id="strip">Waiting for the host…</div>
+<div id="targets"></div>
+<div id="grid"></div>
+
+<div id="chatWrap">
+  <div id="chat"></div>
+  <div id="chatBar">
+    <input id="chatIn" maxlength="140" placeholder="Say something…" autocomplete="off">
+    <button id="sendBtn">➤</button>
+  </div>
+</div>
+
+<div id="dc">Disconnected — reconnecting…</div>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* icon + copy for each action; the server owns cooldowns & legality */
+const META={
+  missile:{i:'🚀',aoe:0},
+  bomb:{i:'☢️',aoe:1},
+  freeze:{i:'🧊',aoe:0},
+  fire:{i:'🔥',aoe:0},
+  lightning:{i:'⚡',aoe:0},
+  slime:{i:'🟢',aoe:0},
+  anvil:{i:'🪨',aoe:0},
+  boost:{i:'💨',aoe:1},
+  brake:{i:'🐌',aoe:1},
+  quake:{i:'🌋',aoe:1},
+  ufo:{i:'🛸',aoe:0},
+  confetti:{i:'🎉',aoe:1}
+};
+const VERB={missile:'missiled',bomb:'NUKED everyone',freeze:'froze',fire:'torched',
+  lightning:'zapped',slime:'slimed',anvil:'flattened',boost:'hit TURBO',
+  brake:'slowed the wheel',quake:'shook the earth',ufo:'abducted',confetti:'threw a party'};
+
+let ws=null,me=null,actions={},roster=[],target=null,retry=0;
+const btns=new Map();
+
+/* prefill code from ?r= */
+const qp=new URLSearchParams(location.search);
+if(qp.get('r'))$('codeIn').value=qp.get('r').toUpperCase().slice(0,4);
+
+function wsUrl(){return (location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws';}
+function send(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));}
+
+function buzz(ms){if(navigator.vibrate)navigator.vibrate(ms);}
+
+function join(){
+  const code=$('codeIn').value.trim().toUpperCase();
+  const name=$('nameIn').value.trim();
+  if(code.length<4){$('gerr').textContent='Enter the 4-letter room code.';return;}
+  if(!name){$('gerr').textContent='Enter your name.';return;}
+  $('gerr').textContent='Connecting…';
+  connect(()=>send({t:'join',code,name}));
+}
+function connect(onOpen){
+  if(ws){try{ws.onclose=null;ws.close();}catch(_){}}
+  ws=new WebSocket(wsUrl());
+  ws.onopen=()=>{retry=0;$('dc').classList.remove('show');onOpen&&onOpen();};
+  ws.onclose=()=>{
+    $('dc').classList.add('show');
+    if(!me)return;
+    retry++;
+    setTimeout(()=>connect(()=>send({t:'join',code:me.code,name:me.name})),Math.min(1000*retry,6000));
+  };
+  ws.onmessage=ev=>{
+    let m;try{m=JSON.parse(ev.data)}catch{return}
+    switch(m.t){
+      case 'joined':
+        me=m;actions=m.actions;
+        $('gate').classList.add('hide');
+        $('meFace').textContent=m.face;
+        $('meFace').style.setProperty('--h',m.hue);
+        $('meName').textContent=m.name;
+        buildGrid();
+        break;
+      case 'error':
+        $('gerr').textContent=m.msg;
+        if(!me&&ws)try{ws.close()}catch(_){}
+        break;
+      case 'roster':
+        roster=m.players.filter(p=>!me||p.id!==me.id);
+        renderTargets();
+        break;
+      case 'chat': addChat(m); break;
+      case 'feed':
+        if(me&&m.from===me.id)break;   // my own action already flashed locally
+        addFx(m);
+        break;
+      case 'cooldown': startCd(m.kind,m.until); break;
+      case 'wheel': setStrip(m); break;
+      case 'hostGone': setStrip({phase:'gone'}); break;
+    }
+  };
+}
+
+function setStrip(m){
+  const s=$('strip');
+  s.className='';
+  if(m.phase==='spin'){s.classList.add('spin');s.textContent='🎡 THE WHEEL IS SPINNING — CAUSE MAYHEM!';}
+  else if(m.phase==='winner'){s.classList.add('win');s.textContent='🏆 WINNER: '+m.winner;}
+  else if(m.phase==='gone'){s.textContent='Host disconnected…';}
+  else{const n=(m.names||[]).length;s.textContent=n?`${n} on the wheel — waiting for the spin`:'Waiting for the host…';}
+}
+
+function buildGrid(){
+  const g=$('grid');g.innerHTML='';btns.clear();
+  for(const kind of Object.keys(actions)){
+    const meta=META[kind]||{i:'❓',aoe:0};
+    const b=document.createElement('button');
+    b.className='mb';b.dataset.aoe=meta.aoe;
+    b.innerHTML=`<span class="ico">${meta.i}</span><span class="lb">${esc(actions[kind].label)}</span>`;
+    b.onclick=()=>fire(kind);
+    g.appendChild(b);btns.set(kind,b);
+  }
+}
+function fire(kind){
+  const spec=actions[kind];if(!spec)return;
+  if(spec.targeted&&!target&&roster.length){
+    // no explicit pick -> let the server choose at random, but nudge the UI
+    flashTargets();
+  }
+  buzz(spec.targeted?18:40);
+  const b=btns.get(kind);
+  if(b){b.classList.remove('flash');void b.offsetWidth;b.classList.add('flash');}
+  send({t:'mayhem',kind,target:spec.targeted?(target||undefined):undefined});
+  // optimistic local echo in chat
+  const tn=target&&roster.find(p=>p.id===target);
+  addFx({fromName:'You',kind,targetName:spec.targeted?(tn?tn.name:'someone'):null,mine:true});
+}
+function startCd(kind,until){
+  const b=btns.get(kind);if(!b)return;
+  const total=actions[kind].cooldown;
+  b.classList.add('cool');
+  const ov=document.createElement('div');ov.className='cd';
+  const bar=document.createElement('div');bar.className='cdbar';
+  ov.textContent='';b.append(ov,bar);
+  (function tick(){
+    const left=until-Date.now();
+    if(left<=0){b.classList.remove('cool');ov.remove();bar.remove();return;}
+    ov.textContent=Math.ceil(left/1000);
+    bar.style.width=(left/total*100)+'%';
+    requestAnimationFrame(tick);
+  })();
+}
+function renderTargets(){
+  const t=$('targets');t.innerHTML='';
+  if(!roster.length){target=null;return;}
+  const hint=document.createElement('div');
+  hint.className='tgtHint';hint.textContent='Target';
+  t.appendChild(hint);
+  if(target&&!roster.some(p=>p.id===target))target=null;
+  roster.forEach(p=>{
+    const d=document.createElement('div');
+    d.className='tgt'+(target===p.id?' sel':'');
+    d.style.setProperty('--h',p.hue);
+    d.innerHTML=`<div class="f">${p.face}</div><div class="n"></div>`;
+    d.querySelector('.n').textContent=p.name;
+    d.onclick=()=>{target=(target===p.id?null:p.id);renderTargets();buzz(10);};
+    t.appendChild(d);
+  });
+}
+function flashTargets(){
+  const t=$('targets');
+  t.animate([{opacity:1},{opacity:.35},{opacity:1}],{duration:420});
+}
+
+function addChat(m){
+  const c=$('chat');
+  const d=document.createElement('div');
+  if(m.from==='system'){d.className='msg sys';d.textContent=m.text;}
+  else{d.className='msg';
+    d.innerHTML=`<span class="who">${m.face?m.face+' ':''}${esc(m.from)}</span> ${esc(m.text)}`;}
+  c.appendChild(d);trim(c);
+}
+function addFx(m){
+  const c=$('chat');
+  const d=document.createElement('div');d.className='msg fx';
+  const verb=VERB[m.kind]||m.kind;
+  d.innerHTML = m.targetName
+    ? `💥 <b>${esc(m.fromName)}</b> ${verb} <b>${esc(m.targetName)}</b>`
+    : `💥 <b>${esc(m.fromName)}</b> ${verb}`;
+  c.appendChild(d);trim(c);
+}
+function trim(c){
+  while(c.children.length>60)c.firstChild.remove();
+  c.scrollTop=c.scrollHeight;
+}
+
+/* wiring */
+$('joinBtn').onclick=join;
+$('codeIn').onkeydown=e=>{if(e.key==='Enter')$('nameIn').focus();};
+$('nameIn').onkeydown=e=>{if(e.key==='Enter')join();};
+$('sendBtn').onclick=()=>{
+  const v=$('chatIn').value.trim();if(!v)return;
+  send({t:'chat',text:v});$('chatIn').value='';
+};
+$('chatIn').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('sendBtn').click();}};
+</script>
+</body>
+</html>
