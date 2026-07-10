@@ -164,6 +164,57 @@ input:focus,textarea:focus{outline:none;border-color:var(--gold)}
 .av.zapped .zap{animation:zap .5s}
 @keyframes zap{0%{opacity:0;transform:translateX(-50%) scaleY(.4)}20%{opacity:1}100%{opacity:0;transform:translateX(-50%) scaleY(1.3)}}
 
+/* speech balloons */
+.av .balloons{
+  position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);
+  display:flex;flex-direction:column-reverse;align-items:center;gap:6px;
+  pointer-events:none;width:max-content;max-width:260px;
+}
+.balloon{
+  position:relative;background:var(--cream);color:#160C38;
+  font-weight:700;font-size:14px;line-height:1.3;
+  padding:9px 13px;border-radius:16px;
+  border:3px solid hsl(var(--h) 80% 55%);
+  box-shadow:0 6px 18px rgba(0,0,0,.5);
+  max-width:260px;word-break:break-word;text-align:center;
+  transform-origin:50% 100%;
+  animation:balloonIn .34s cubic-bezier(.2,1.6,.4,1);
+}
+.balloon::after{
+  content:"";position:absolute;left:50%;top:100%;transform:translateX(-50%);
+  border:9px solid transparent;border-top-color:hsl(var(--h) 80% 55%);
+}
+.balloon::before{
+  content:"";position:absolute;left:50%;top:100%;transform:translateX(-50%);
+  border:9px solid transparent;border-top-color:var(--cream);
+  margin-top:-4px;z-index:1;
+}
+.balloon.out{animation:balloonOut .3s ease-in forwards}
+@keyframes balloonIn{
+  0%{opacity:0;transform:scale(.3) translateY(14px)}
+  100%{opacity:1;transform:scale(1) translateY(0)}
+}
+@keyframes balloonOut{to{opacity:0;transform:scale(.85) translateY(-12px)}}
+
+/* cheer states */
+.av.dancing{animation:dance .5s ease-in-out infinite}
+@keyframes dance{0%,100%{transform:translateY(0) rotate(-5deg)}50%{transform:translateY(-12px) rotate(5deg)}}
+.av.waving .body{animation:waveBob .6s ease-in-out infinite}
+@keyframes waveBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px) scale(1.06)}}
+.av .cheerIcon{
+  position:absolute;left:50%;top:-6px;transform:translateX(-50%);
+  font-size:38px;opacity:0;pointer-events:none;
+}
+.av.champ .cheerIcon{animation:champPop 2s}
+@keyframes champPop{
+  0%{opacity:0;transform:translate(-50%,10px) scale(.3)}
+  20%,75%{opacity:1;transform:translate(-50%,-26px) scale(1.1)}
+  100%{opacity:0;transform:translate(-50%,-46px) scale(.9)}
+}
+
+/* floating emoji (hearts, money, sparks) */
+.floaty{position:absolute;z-index:18;pointer-events:none;will-change:transform,opacity}
+
 /* fx layers */
 #fx{position:absolute;inset:0;z-index:15;pointer-events:none}
 #flash{position:absolute;inset:0;z-index:16;pointer-events:none;background:#fff;opacity:0}
@@ -182,6 +233,8 @@ input:focus,textarea:focus{outline:none;border-color:var(--gold)}
 @keyframes feedIn{from{transform:translateX(-30px);opacity:0}}
 .feedItem b{color:var(--gold)}
 .feedItem .vs{color:#8E7CC8;font-weight:600}
+.feedItem.cheerItem{border-left-color:var(--toxic)}
+.feedItem.cheerItem .vs{color:#B8F5A0}
 
 #banner{
   position:absolute;left:50%;top:14%;transform:translate(-50%,-50%) scale(.4);
@@ -499,7 +552,7 @@ function addPlayer(p){
   if(players.has(p.id))return;
   const el=document.createElement('div');
   el.className='av';el.style.setProperty('--h',p.hue);
-  el.innerHTML=`<div class="zap">⚡</div><div class="body">${p.face}</div>
+  el.innerHTML=`<div class="balloons"></div><div class="cheerIcon"></div><div class="zap">⚡</div><div class="body">${p.face}</div>
     <div class="nm"></div><div class="hp"><i style="width:100%"></i></div>`;
   el.querySelector('.nm').textContent=p.name;
   $('players').appendChild(el);
@@ -531,6 +584,135 @@ function tempClass(id,cls,ms){
 function hit(id){const p=players.get(id);if(!p)return;
   p.el.classList.remove('hit');void p.el.offsetWidth;p.el.classList.add('hit');}
 function centerOf(el){const r=el.getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2};}
+
+/* ---------- speech balloons ---------- */
+const BALLOON_MS=4200, MAX_BALLOONS=3;
+function sayBalloon(id,text){
+  const p=players.get(id);
+  if(!p)return;
+  const box=p.el.querySelector('.balloons');
+  if(!box)return;
+  const b=document.createElement('div');
+  b.className='balloon';
+  b.textContent=text;                    // textContent — never innerHTML for user input
+  box.appendChild(b);
+  /* cap the stack so a spammer can't build a tower off-screen */
+  while(box.children.length>MAX_BALLOONS) box.firstChild.remove();
+  audio.blip();
+  setTimeout(()=>{
+    b.classList.add('out');
+    setTimeout(()=>b.remove(),300);
+  },BALLOON_MS);
+}
+
+/* ---------- floating emoji ---------- */
+function floaty(emoji,x,y,opts){
+  opts=opts||{};
+  const e=document.createElement('div');
+  e.className='floaty';e.textContent=emoji;
+  e.style.cssText+=`left:${x}px;top:${y}px;font-size:${opts.size||30}px`;
+  $('fx').appendChild(e);
+  const dx=(Math.random()-.5)*(opts.spread||90);
+  const rise=opts.rise||160;
+  const rot=(Math.random()-.5)*60;
+  e.animate([
+    {transform:`translate(-50%,-50%) scale(.4) rotate(0deg)`,opacity:0},
+    {transform:`translate(calc(-50% + ${dx*.4}px),-${rise*.35}px) scale(1.1) rotate(${rot*.4}deg)`,opacity:1,offset:.25},
+    {transform:`translate(calc(-50% + ${dx}px),-${rise}px) scale(.9) rotate(${rot}deg)`,opacity:0}
+  ],{duration:opts.dur||1500,easing:'cubic-bezier(.2,.7,.3,1)'}).onfinish=()=>e.remove();
+}
+function rainDown(emoji,count,size){
+  for(let i=0;i<count;i++){
+    const e=document.createElement('div');
+    e.className='floaty';e.textContent=emoji;
+    const x=Math.random()*innerWidth;
+    e.style.cssText+=`left:${x}px;top:-40px;font-size:${size||28}px`;
+    $('fx').appendChild(e);
+    const drift=(Math.random()-.5)*120;
+    e.animate([
+      {transform:'translateY(0) rotate(0deg)',opacity:1},
+      {transform:`translate(${drift}px,${innerHeight+80}px) rotate(${(Math.random()-.5)*540}deg)`,opacity:.9}
+    ],{duration:1800+Math.random()*1400,delay:Math.random()*700,easing:'cubic-bezier(.3,.1,.6,1)'})
+     .onfinish=()=>e.remove();
+  }
+}
+
+/* ---------- cheers ----------
+   Celebration only. These never call damage(), never touch spinBias
+   or spinSpeedMod, and never alter the wheel. */
+const CHEER={
+  applause(e){
+    audio.cheer(1.1);
+    players.forEach(p=>{
+      const c=centerOf(p.el);
+      for(let i=0;i<3;i++)setTimeout(()=>floaty('👏',c.x,c.y-30,{size:26}),i*90);
+    });
+    banner('APPLAUSE!','#FFC72C');
+  },
+  airhorn(e){
+    audio.airhorn();
+    const p=players.get(e.from);
+    if(p){const c=centerOf(p.el);
+      for(let i=0;i<5;i++)setTimeout(()=>floaty('📢',c.x,c.y-30,{size:30,spread:120}),i*70);}
+    shake(9,420);flash('#FFC72C',.18);
+    banner('AIR HORN!','#FF7B1C');
+  },
+  fireworks(e){
+    audio.fireworks();
+    let n=0;
+    const iv=setInterval(()=>{
+      const x=innerWidth*(.15+Math.random()*.5);
+      const y=innerHeight*(.12+Math.random()*.35);
+      boom(x,y,90,['🎆','✨','🎇'][n%3]);
+      confettiBurst(28,x);
+      if(++n>=5)clearInterval(iv);
+    },260);
+    banner('FIREWORKS!','#FF2D78');
+  },
+  hearts(e){
+    audio.pop();
+    const p=players.get(e.from);
+    const c=p?centerOf(p.el):{x:innerWidth*.3,y:innerHeight*.7};
+    for(let i=0;i<10;i++)
+      setTimeout(()=>floaty(['❤️','💖','💗','💘'][i%4],c.x,c.y-20,{size:28,rise:200}),i*70);
+  },
+  trophy(e){
+    audio.fanfareShort();
+    players.forEach((p,id)=>{
+      p.el.classList.remove('champ');void p.el.offsetWidth;
+      p.el.querySelector('.cheerIcon').textContent='🏆';
+      p.el.classList.add('champ');
+      setTimeout(()=>p.el.classList.remove('champ'),2000);
+    });
+    banner('CHAMPION!','#FFC72C');
+    confettiBurst(90);
+  },
+  dance(e){
+    audio.groove();
+    players.forEach(p=>{
+      p.el.classList.add('dancing');
+      setTimeout(()=>p.el.classList.remove('dancing'),3000);
+    });
+    banner('DANCE PARTY!','#7CFF3D');
+  },
+  moneyrain(e){
+    audio.cash();
+    rainDown('💵',34,30);
+    rainDown('🪙',18,24);
+    banner('MAKE IT RAIN!','#7CFF3D');
+  },
+  wave(e){
+    audio.woo();
+    /* stagger the bob left-to-right so it reads as a stadium wave */
+    [...players.values()].forEach((p,i)=>{
+      setTimeout(()=>{
+        p.el.classList.add('waving');
+        setTimeout(()=>p.el.classList.remove('waving'),700);
+      },i*130);
+    });
+    banner('THE WAVE! 🙌','#1FA8E0');
+  }
+};
 
 /* ---------- screen fx ---------- */
 const shakeEl=$('shake');
@@ -779,6 +961,78 @@ const audio=(()=>{
       const c=C(),t=c.currentTime;
       for(let i=0;i<3;i++)tone(600+i*180,1600+i*180,1.2,'sine',.06,t+i*.05);},
     pop(){if(!sfx)return;tone(900,1600,.12,'triangle',.18);},
+    blip(){if(!sfx)return;tone(680,980,.07,'triangle',.07);},
+    airhorn(){if(!sfx)return;
+      const c=C(),t=c.currentTime;
+      /* three detuned saws with a squared-off envelope = stadium horn */
+      [220,277,330].forEach((f,i)=>{
+        const o=c.createOscillator(),g=c.createGain();
+        o.type='sawtooth';
+        o.frequency.setValueAtTime(f*.97,t);
+        o.frequency.linearRampToValueAtTime(f,t+.06);
+        g.gain.setValueAtTime(.0001,t);
+        g.gain.exponentialRampToValueAtTime(.16,t+.04);
+        g.gain.setValueAtTime(.16,t+.55);
+        g.gain.exponentialRampToValueAtTime(.001,t+.75);
+        const fl=c.createBiquadFilter();fl.type='lowpass';fl.frequency.value=2400;
+        o.connect(g);g.connect(fl);fl.connect(master);o.start(t);o.stop(t+.8);
+      });},
+    fireworks(){if(!sfx)return;
+      const c=C();
+      for(let i=0;i<5;i++){
+        const t=c.currentTime+i*.26;
+        tone(500,90,.18,'sine',.1,t);              // whistle up
+        const s=noise(.5);
+        const f=c.createBiquadFilter();f.type='highpass';f.frequency.value=1200;
+        const g=c.createGain();
+        g.gain.setValueAtTime(.3,t+.16);g.gain.exponentialRampToValueAtTime(.001,t+.6);
+        s.connect(f);f.connect(g);g.connect(master);s.start(t+.16);s.stop(t+.66);
+      }},
+    cash(){if(!sfx)return;
+      const c=C();
+      for(let i=0;i<9;i++)tone(1500+Math.random()*900,700,.1,'triangle',.07,c.currentTime+i*.08);},
+    groove(){if(!sfx)return;
+      const c=C(),t0=c.currentTime,bpm=124,beat=60/bpm;
+      for(let i=0;i<8;i++){
+        const t=t0+i*beat*.5;
+        if(i%2===0){                      // kick
+          const o=c.createOscillator(),g=c.createGain();
+          o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(45,t+.11);
+          g.gain.setValueAtTime(.5,t);g.gain.exponentialRampToValueAtTime(.001,t+.14);
+          o.connect(g);g.connect(master);o.start(t);o.stop(t+.15);
+        }else{                            // hat
+          const s=noise(.05),f=c.createBiquadFilter();
+          f.type='highpass';f.frequency.value=7000;
+          const g=c.createGain();g.gain.setValueAtTime(.12,t);
+          g.gain.exponentialRampToValueAtTime(.001,t+.05);
+          s.connect(f);f.connect(g);g.connect(master);s.start(t);s.stop(t+.06);
+        }
+      }},
+    woo(){if(!sfx)return;
+      const c=C(),t=c.currentTime;
+      /* rising crowd 'wooooo' — filtered noise sweeping up */
+      const s=noise(1.1);
+      const f=c.createBiquadFilter();f.type='bandpass';f.Q.value=3;
+      f.frequency.setValueAtTime(400,t);
+      f.frequency.exponentialRampToValueAtTime(1500,t+.9);
+      const g=c.createGain();
+      g.gain.setValueAtTime(.0001,t);
+      g.gain.exponentialRampToValueAtTime(.32,t+.35);
+      g.gain.exponentialRampToValueAtTime(.001,t+1.1);
+      s.connect(f);f.connect(g);g.connect(master);s.start(t);s.stop(t+1.1);},
+    fanfareShort(){if(!sfx)return;
+      const c=C(),t=c.currentTime+.02;
+      const stab=(fr,at,dur,vol)=>{
+        const g=c.createGain();
+        g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(vol,at+.02);
+        g.gain.setValueAtTime(vol,at+dur*.6);g.gain.exponentialRampToValueAtTime(.001,at+dur);
+        const f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=2600;
+        g.connect(f);f.connect(master);
+        fr.forEach(x=>{const o=c.createOscillator();o.type='sawtooth';
+          o.frequency.value=x;o.connect(g);o.start(at);o.stop(at+dur+.05);});
+      };
+      stab([392,493.88,587.33],t,.14,.11);
+      stab([523.25,659.25,783.99],t+.16,.6,.13);},
     fanfare(){if(!sfx)return;
       const c=C(),t=c.currentTime+.05;
       const stab=(fr,at,dur,vol)=>{
@@ -795,7 +1049,7 @@ const audio=(()=>{
       stab([293.66,369.99,440],t+.2,.16,.1);
       stab([329.63,415.3,493.88],t+.4,.16,.1);
       stab([392,493.88,587.33,783.99],t+.62,1.5,.13);},
-    cheer(){if(!sfx)return;
+    cheer(mult){if(!sfx)return;
       const c=C(),t=c.currentTime,sr=c.sampleRate,dur=3;
       const b=c.createBuffer(2,sr*dur,sr);
       for(let ch=0;ch<2;ch++){
@@ -811,7 +1065,7 @@ const audio=(()=>{
         for(let i=0;i<d.length;i++)d[i]=Math.tanh(d[i]*1.4)*.8;
       }
       const s=c.createBufferSource();s.buffer=b;
-      const g=c.createGain();g.gain.value=.8;
+      const g=c.createGain();g.gain.value=.8/(mult||1);
       s.connect(g);g.connect(master);s.start(t);}
   };
 })();
@@ -820,10 +1074,13 @@ const audio=(()=>{
 const VERB={missile:'missiled',bomb:'NUKED everyone',freeze:'froze',fire:'torched',
   lightning:'zapped',slime:'slimed',anvil:'flattened',boost:'hit TURBO',
   brake:'slowed the wheel',quake:'shook the earth',ufo:'abducted',confetti:'threw a party'};
+const CHEER_VERB={applause:'started the applause',airhorn:'blasted an air horn',
+  fireworks:'set off fireworks',hearts:'is showing the love',trophy:'salutes the champion',
+  dance:'started a dance party',moneyrain:'is making it rain',wave:'started THE WAVE'};
 function pushFeed(e){
   const f=$('feed');
-  const d=document.createElement('div');d.className='feedItem';
-  const verb=VERB[e.kind]||e.kind;
+  const d=document.createElement('div');d.className='feedItem'+(e.cheer?' cheerItem':'');
+  const verb=(e.cheer?CHEER_VERB[e.kind]:VERB[e.kind])||e.kind;
   d.innerHTML = e.target && e.targetName
     ? `<b>${esc(e.fromName)}</b> <span class="vs">${verb}</span> <b>${esc(e.targetName)}</b>`
     : `<b>${esc(e.fromName)}</b> <span class="vs">${verb}</span>`;
@@ -869,6 +1126,13 @@ function connect(){
       case 'mayhem':
         pushFeed(m);
         (MAYHEM[m.kind]||(()=>{}))(m);
+        break;
+      case 'cheer':
+        pushFeed({...m,cheer:true});
+        (CHEER[m.kind]||(()=>{}))(m);
+        break;
+      case 'chat':
+        if(m.id) sayBalloon(m.id,m.text);   // system messages have no id
         break;
     }
   };

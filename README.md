@@ -84,6 +84,40 @@ Avatars that take enough damage get knocked out, then revive after 4 seconds.
 
 ---
 
+## The cheers
+
+A second tab on the phone. Cheers are deliberately **not** mayhem: they deal no
+damage, never bias the wheel, don't count toward your score, and carry short
+cooldowns because spamming applause is the entire point.
+
+| Cheer | Cooldown | Effect on the host screen |
+|---|---|---|
+| 👏 Applause | 1.5s | Crowd applause, 👏 floats off every avatar |
+| 📢 Air Horn | 2.5s | Stadium horn, screen kick, gold flash |
+| 🎆 Fireworks | 3s | Five staggered shells with confetti |
+| ❤️ Love | 1.5s | Hearts stream up from your avatar |
+| 🏆 Champion | 3s | Trophy pops over every avatar + fanfare |
+| 🕺 Dance | 2s | Everyone dances to a 124 BPM beat |
+| 💵 Make It Rain | 3.5s | Cash and coins rain down the screen |
+| 🙌 The Wave | 3s | Avatars bob left-to-right, stadium style |
+
+When the wheel lands on a winner, every phone **automatically flips to the
+cheer tab** — the moment people actually want to celebrate.
+
+---
+
+## Chat balloons
+
+Anything typed in the phone's chat pops up on the host screen as an animated
+speech balloon above that player's avatar, tinted to their colour. Balloons
+stack up to three per avatar and expire after ~4 seconds, so one enthusiastic
+person can't build a tower off the top of the screen.
+
+Chat text is rendered with `textContent`, never `innerHTML` — a player can't
+inject markup into the host display.
+
+---
+
 ## Fairness
 
 This is the part worth being precise about, because it's the whole premise.
@@ -106,6 +140,9 @@ final rotation.
 
 Verified numerically over 2,000 randomised spins with mayhem injected at random
 moments: **zero** outcome changes versus an undisturbed spin.
+
+Cheers are safer still — they touch neither `spinBias` nor `spinSpeedMod`, and
+that's enforced by a static check over the cheer handlers.
 
 ---
 

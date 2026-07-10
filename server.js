@@ -30,6 +30,20 @@ const ACTIONS = {
   confetti: { label: 'Party Blast',  cooldown: 5000,  targeted: false }
 };
 
+/* ---------- cheers (celebration, not mayhem) ----------
+   Deliberately separate from ACTIONS: cheers deal no damage, never bias the
+   wheel, and carry short cooldowns because spamming applause is the point. */
+const CHEERS = {
+  applause:  { label: 'Applause',   cooldown: 1500 },
+  airhorn:   { label: 'Air Horn',   cooldown: 2500 },
+  fireworks: { label: 'Fireworks',  cooldown: 3000 },
+  hearts:    { label: 'Love',       cooldown: 1500 },
+  trophy:    { label: 'Champion',   cooldown: 3000 },
+  dance:     { label: 'Dance',      cooldown: 2000 },
+  moneyrain: { label: 'Make It Rain', cooldown: 3500 },
+  wave:      { label: 'The Wave',   cooldown: 3000 }
+};
+
 const CHAT_COOLDOWN = 900;
 const MAX_CHAT = 140;
 const MAX_NAME = 18;
@@ -144,7 +158,7 @@ app.get('/api/joinurl/:code', (req, res) => {
 app.get('/health', (_req, res) => {
   res.json({ ok: true, rooms: rooms.size, uptime: process.uptime() });
 });
-app.get('/api/actions', (_req, res) => res.json(ACTIONS));
+app.get('/api/actions', (_req, res) => res.json({ actions: ACTIONS, cheers: CHEERS }));
 app.get('/play', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'play.html')));
 app.get('/', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'host.html')));
 
@@ -177,7 +191,7 @@ wss.on('connection', (ws) => {
       room.lastSeen = Date.now();
       meta.role = 'host';
       meta.room = room;
-      send(ws, { t: 'hosted', code: room.code, actions: ACTIONS });
+      send(ws, { t: 'hosted', code: room.code, actions: ACTIONS, cheers: CHEERS });
       pushRoster(room);
       return;
     }
@@ -198,7 +212,7 @@ wss.on('connection', (ws) => {
       room.lastSeen = Date.now();
       meta.role = 'player'; meta.room = room; meta.id = id;
 
-      send(ws, { t: 'joined', id, name, face, hue, code: room.code, actions: ACTIONS });
+      send(ws, { t: 'joined', id, name, face, hue, code: room.code, actions: ACTIONS, cheers: CHEERS });
       toHost(room, { t: 'playerJoin', player: { id, name, face, hue } });
       broadcast(room, { t: 'chat', from: 'system', text: `${face} ${name} joined the mayhem` });
       pushRoster(room);
@@ -231,7 +245,39 @@ wss.on('connection', (ws) => {
       me.lastChat = now;
       const text = String(msg.text || '').replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, MAX_CHAT);
       if (!text) return;
-      broadcast(room, { t: 'chat', from: me.name, face: me.face, hue: me.hue, text });
+      broadcast(room, { t: 'chat', id: me.id, from: me.name, face: me.face, hue: me.hue, text });
+      return;
+    }
+
+    if (msg.t === 'cheer') {
+      const kind = String(msg.kind || '');
+      const spec = CHEERS[kind];
+      if (!spec) return;
+
+      const now = Date.now();
+      const key = 'cheer:' + kind;                 // separate namespace from mayhem cooldowns
+      const ready = me.cd[key] || 0;
+      if (now < ready) {
+        send(ws, { t: 'cheerCooldown', kind, until: ready });
+        return;
+      }
+      me.cd[key] = now + spec.cooldown;
+
+      const evt = {
+        kind,
+        label: spec.label,
+        from: me.id,
+        fromName: me.name,
+        fromFace: me.face,
+        hue: me.hue,
+        at: now,
+        seed: Math.random()
+      };
+
+      /* Cheers deal no damage, never bias the wheel, and don't score. */
+      toHost(room, { ...evt, t: 'cheer' });
+      send(ws, { t: 'cheerCooldown', kind, until: me.cd[key] });
+      toAllPlayers(room, { ...evt, t: 'cheerFeed' });
       return;
     }
 

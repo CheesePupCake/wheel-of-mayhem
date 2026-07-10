@@ -108,11 +108,45 @@ input:focus{outline:none;border-color:var(--gold)}
 .tgtHint{flex:none;align-self:center;font-size:10px;font-weight:900;color:#6B5AA0;letter-spacing:1px;
   text-transform:uppercase;padding-right:4px}
 
+/* mode tabs */
+#tabs{
+  flex:none;display:flex;gap:0;border-bottom:2px solid var(--panel-edge);background:#0E0828;
+}
+.tab{
+  flex:1;padding:11px 4px;border:none;background:transparent;cursor:pointer;
+  font-family:var(--disp);font-size:12px;letter-spacing:1px;color:#6B5AA0;
+  border-bottom:3px solid transparent;transition:color .15s,border-color .15s;
+}
+.tab.on{color:var(--gold);border-bottom-color:var(--gold)}
+.tab.cheerTab.on{color:var(--toxic);border-bottom-color:var(--toxic)}
+
 /* mayhem grid */
-#grid{
+#grid,#cheerGrid{
   flex:1;min-height:0;overflow-y:auto;
   display:grid;grid-template-columns:repeat(3,1fr);gap:9px;padding:12px;align-content:start;
 }
+#cheerGrid{grid-template-columns:repeat(2,1fr)}
+#grid.hide,#cheerGrid.hide{display:none}
+#targets.hide{display:none}
+
+.cb{
+  position:relative;border:none;border-radius:16px;cursor:pointer;
+  background:linear-gradient(180deg,#1E4030,#0E2418);
+  border:2px solid #2F6B45;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  padding:16px 8px;color:var(--cream);font-family:var(--body);overflow:hidden;
+  transition:transform .07s;
+}
+.cb:active{transform:scale(.94)}
+.cb .ico{font-size:26px;line-height:1;filter:drop-shadow(0 2px 4px rgba(0,0,0,.5))}
+.cb .lb{font-size:11px;font-weight:900;letter-spacing:.3px;text-transform:uppercase}
+.cb.cool{pointer-events:none}
+.cb .cd{position:absolute;inset:0;background:rgba(6,3,20,.82);
+  display:grid;place-items:center;font-family:var(--disp);font-size:18px;color:var(--toxic)}
+.cb .cdbar{position:absolute;left:0;bottom:0;height:4px;background:var(--toxic);width:100%}
+.cb.flash{animation:cbFlash .3s}
+@keyframes cbFlash{50%{border-color:var(--toxic);box-shadow:0 0 20px rgba(124,255,61,.6)}}
+
 .mb{
   position:relative;aspect-ratio:1;border:none;border-radius:16px;cursor:pointer;
   background:linear-gradient(180deg,#2A1856,#160C38);
@@ -145,6 +179,8 @@ input:focus{outline:none;border-color:var(--gold)}
 .msg.sys{color:#8E7CC8;font-style:italic;font-size:12px}
 .msg.fx{color:#FFB0CC;font-size:12px;font-weight:700}
 .msg.fx b{color:var(--gold)}
+.msg.cheer{color:#B8F5A0;font-size:12px;font-weight:700}
+.msg.cheer b{color:var(--toxic)}
 #chatBar{display:flex;gap:8px;padding:8px 10px;border-top:1px solid var(--panel-edge)}
 #chatIn{flex:1;font-size:15px;padding:11px 12px;border-radius:22px}
 #sendBtn{
@@ -187,8 +223,15 @@ input:focus{outline:none;border-color:var(--gold)}
 </header>
 
 <div id="strip">Waiting for the host…</div>
+
+<div id="tabs">
+  <button class="tab on" id="tabMayhem">💥 MAYHEM</button>
+  <button class="tab cheerTab" id="tabCheer">🎉 CHEER</button>
+</div>
+
 <div id="targets"></div>
 <div id="grid"></div>
+<div id="cheerGrid" class="hide"></div>
 
 <div id="chatWrap">
   <div id="chat"></div>
@@ -220,12 +263,21 @@ const META={
   ufo:{i:'🛸',aoe:0},
   confetti:{i:'🎉',aoe:1}
 };
+const CHEER_META={
+  applause:{i:'👏'}, airhorn:{i:'📢'}, fireworks:{i:'🎆'}, hearts:{i:'❤️'},
+  trophy:{i:'🏆'},   dance:{i:'🕺'},   moneyrain:{i:'💵'}, wave:{i:'🙌'}
+};
+const CHEER_VERB={applause:'started the applause',airhorn:'blasted an air horn',
+  fireworks:'set off fireworks',hearts:'is showing the love',trophy:'salutes the champion',
+  dance:'started a dance party',moneyrain:'is making it rain',wave:'started THE WAVE'};
+
 const VERB={missile:'missiled',bomb:'NUKED everyone',freeze:'froze',fire:'torched',
   lightning:'zapped',slime:'slimed',anvil:'flattened',boost:'hit TURBO',
   brake:'slowed the wheel',quake:'shook the earth',ufo:'abducted',confetti:'threw a party'};
 
-let ws=null,me=null,actions={},roster=[],target=null,retry=0;
+let ws=null,me=null,actions={},cheers={},roster=[],target=null,retry=0;
 const btns=new Map();
+const cbtns=new Map();
 
 /* prefill code from ?r= */
 const qp=new URLSearchParams(location.search);
@@ -258,12 +310,12 @@ function connect(onOpen){
     let m;try{m=JSON.parse(ev.data)}catch{return}
     switch(m.t){
       case 'joined':
-        me=m;actions=m.actions;
+        me=m;actions=m.actions;cheers=m.cheers||{};
         $('gate').classList.add('hide');
         $('meFace').textContent=m.face;
         $('meFace').style.setProperty('--h',m.hue);
         $('meName').textContent=m.name;
-        buildGrid();
+        buildGrid();buildCheerGrid();
         break;
       case 'error':
         $('gerr').textContent=m.msg;
@@ -278,6 +330,11 @@ function connect(onOpen){
         if(me&&m.from===me.id)break;   // my own action already flashed locally
         addFx(m);
         break;
+      case 'cheerFeed':
+        if(me&&m.from===me.id)break;
+        addCheerFx(m);
+        break;
+      case 'cheerCooldown': startCheerCd(m.kind,m.until); break;
       case 'cooldown': startCd(m.kind,m.until); break;
       case 'wheel': setStrip(m); break;
       case 'hostGone': setStrip({phase:'gone'}); break;
@@ -289,7 +346,11 @@ function setStrip(m){
   const s=$('strip');
   s.className='';
   if(m.phase==='spin'){s.classList.add('spin');s.textContent='🎡 THE WHEEL IS SPINNING — CAUSE MAYHEM!';}
-  else if(m.phase==='winner'){s.classList.add('win');s.textContent='🏆 WINNER: '+m.winner;}
+  else if(m.phase==='winner'){
+    s.classList.add('win');s.textContent='🏆 WINNER: '+m.winner;
+    showTab('cheer');           // celebration time — put the cheers in front of them
+    buzz([30,60,30]);
+  }
   else if(m.phase==='gone'){s.textContent='Host disconnected…';}
   else{const n=(m.names||[]).length;s.textContent=n?`${n} on the wheel — waiting for the spin`:'Waiting for the host…';}
 }
@@ -319,6 +380,49 @@ function fire(kind){
   const tn=target&&roster.find(p=>p.id===target);
   addFx({fromName:'You',kind,targetName:spec.targeted?(tn?tn.name:'someone'):null,mine:true});
 }
+function buildCheerGrid(){
+  const g=$('cheerGrid');g.innerHTML='';cbtns.clear();
+  for(const kind of Object.keys(cheers)){
+    const meta=CHEER_META[kind]||{i:'🎉'};
+    const b=document.createElement('button');
+    b.className='cb';
+    b.innerHTML=`<span class="ico">${meta.i}</span><span class="lb">${esc(cheers[kind].label)}</span>`;
+    b.onclick=()=>cheer(kind);
+    g.appendChild(b);cbtns.set(kind,b);
+  }
+}
+function cheer(kind){
+  if(!cheers[kind])return;
+  buzz(25);
+  const b=cbtns.get(kind);
+  if(b){b.classList.remove('flash');void b.offsetWidth;b.classList.add('flash');}
+  send({t:'cheer',kind});
+  addCheerFx({fromName:'You',kind});
+}
+function startCheerCd(kind,until){
+  const b=cbtns.get(kind);if(!b)return;
+  const total=cheers[kind].cooldown;
+  b.classList.add('cool');
+  const ov=document.createElement('div');ov.className='cd';
+  const bar=document.createElement('div');bar.className='cdbar';
+  b.append(ov,bar);
+  (function tick(){
+    const left=until-Date.now();
+    if(left<=0){b.classList.remove('cool');ov.remove();bar.remove();return;}
+    ov.textContent=Math.ceil(left/1000);
+    bar.style.width=(left/total*100)+'%';
+    requestAnimationFrame(tick);
+  })();
+}
+function showTab(which){
+  const cheerMode = which==='cheer';
+  $('grid').classList.toggle('hide',cheerMode);
+  $('cheerGrid').classList.toggle('hide',!cheerMode);
+  $('targets').classList.toggle('hide',cheerMode);   // cheers aren't aimed
+  $('tabMayhem').classList.toggle('on',!cheerMode);
+  $('tabCheer').classList.toggle('on',cheerMode);
+}
+
 function startCd(kind,until){
   const b=btns.get(kind);if(!b)return;
   const total=actions[kind].cooldown;
@@ -373,12 +477,22 @@ function addFx(m){
     : `💥 <b>${esc(m.fromName)}</b> ${verb}`;
   c.appendChild(d);trim(c);
 }
+function addCheerFx(m){
+  const c=$('chat');
+  const d=document.createElement('div');d.className='msg cheer';
+  const verb=CHEER_VERB[m.kind]||m.kind;
+  const ico=(CHEER_META[m.kind]||{i:'🎉'}).i;
+  d.innerHTML=`${ico} <b>${esc(m.fromName)}</b> ${verb}`;
+  c.appendChild(d);trim(c);
+}
 function trim(c){
   while(c.children.length>60)c.firstChild.remove();
   c.scrollTop=c.scrollHeight;
 }
 
 /* wiring */
+$('tabMayhem').onclick=()=>showTab('mayhem');
+$('tabCheer').onclick=()=>showTab('cheer');
 $('joinBtn').onclick=join;
 $('codeIn').onkeydown=e=>{if(e.key==='Enter')$('nameIn').focus();};
 $('nameIn').onkeydown=e=>{if(e.key==='Enter')join();};
