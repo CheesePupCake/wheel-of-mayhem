@@ -118,6 +118,31 @@ inject markup into the host display.
 
 ---
 
+## Background music
+
+The host screen plays a looping instrumental bed (`public/bg-music.mp3`) low
+under everything.
+
+- **Starts on first interaction.** Browsers block autoplay, so the music kicks
+  in the moment you click anything or press a key on the host screen. Load the
+  page, click once, you're set.
+- **Sits low** (about a third of full volume) so the synthesized SFX, fanfares,
+  and cheers always sit on top.
+- **Ducks** briefly during the winner fanfare so the celebration cuts through.
+- **Toggle** with the 🎵 button (bottom-right) or the **M** key. Useful if
+  you're streaming and want to manage music separately, or run your own playlist.
+
+The supplied track was processed into a **seamless loop**: trailing silence
+removed, then the tail crossfaded onto the head so the wrap point is inaudible
+(measured within ~1 dB across the seam). It's ~67 seconds and repeats for the
+whole session.
+
+**To swap the music:** replace `public/bg-music.mp3` with any MP3 named exactly
+that. For a clean loop, pick a track that ends near the energy it starts
+with — or crossfade the ends yourself.
+
+---
+
 ## Fairness
 
 This is the part worth being precise about, because it's the whole premise.

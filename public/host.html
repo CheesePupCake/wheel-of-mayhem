@@ -271,6 +271,16 @@ input:focus,textarea:focus{outline:none;border-color:var(--gold)}
 #toast.show{transform:translateX(-50%) translateY(0)}
 
 #status{position:absolute;left:20px;bottom:8px;z-index:25;font-size:11px;font-weight:700;color:#6B5AA0}
+#musicToggle{
+  position:absolute;right:20px;bottom:12px;z-index:26;
+  width:44px;height:44px;border-radius:50%;cursor:pointer;font-size:20px;
+  background:linear-gradient(180deg,#2A1856,#160C38);border:2px solid var(--panel-edge);
+  box-shadow:0 4px 12px rgba(0,0,0,.4);transition:transform .1s,border-color .15s,opacity .2s;
+  display:grid;place-items:center;line-height:1;
+}
+#musicToggle:hover{border-color:var(--gold)}
+#musicToggle:active{transform:scale(.9)}
+#musicToggle.off{opacity:.5;filter:grayscale(1)}
 #status .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#E8342E;margin-right:5px}
 #status.ok .dot{background:var(--toxic)}
 
@@ -354,6 +364,8 @@ input:focus,textarea:focus{outline:none;border-color:var(--gold)}
 
   <div id="toast"></div>
   <div id="status"><span class="dot"></span><span id="statusText">connecting…</span></div>
+  <button id="musicToggle" title="Toggle music (M)">🎵</button>
+  <audio id="bgMusic" src="bg-music.mp3" loop preload="auto"></audio>
 </div>
 
 <script>
@@ -487,6 +499,7 @@ function finish(){
   spinning=false;spinBias=0;
   pendingWinner=names[idxAtPointer()];
   audio.fanfare();audio.cheer();confettiBurst(220);
+  music.duck(3200);
   $('winName').textContent=pendingWinner;
   $('overlay').classList.add('show');
   send({t:'wheel',phase:'winner',winner:pendingWinner});
@@ -1165,7 +1178,52 @@ document.addEventListener('keydown',e=>{
      &&!$('overlay').classList.contains('show')){e.preventDefault();spin();}
 });
 addEventListener('resize',()=>{sizeCanvas();sizeConfetti();});
-addEventListener('click',()=>audio.unlock(),{once:true});
+
+/* ---------- background music ----------
+   Loops low under everything. Browsers block autoplay, so it starts on the
+   first user gesture. Ducks briefly during fanfares so they cut through. */
+const music=(()=>{
+  const el=$('bgMusic');
+  const BASE=0.32;          // low background bed
+  let on=true, started=false, duckUntil=0;
+  el.volume=0;
+
+  function start(){
+    if(started||!on)return;
+    el.play().then(()=>{started=true;}).catch(()=>{/* gesture needed; try again next gesture */});
+  }
+  /* volume envelope: ease toward base, dip when ducked */
+  (function vol(){
+    const target = !on ? 0 : (performance.now()<duckUntil ? BASE*0.35 : BASE);
+    el.volume += (target-el.volume)*0.08;
+    requestAnimationFrame(vol);
+  })();
+
+  function setOn(v){
+    on=v;
+    $('musicToggle').classList.toggle('off',!on);
+    $('musicToggle').textContent = on?'🎵':'🔇';
+    if(on)start();
+  }
+  return {
+    start,
+    duck(ms){duckUntil=Math.max(duckUntil,performance.now()+(ms||1800));},
+    toggle(){setOn(!on);},
+    get on(){return on;}
+  };
+})();
+$('musicToggle').onclick=()=>music.toggle();
+
+/* start (or retry) music on any first interaction */
+function kickMusic(){audio.unlock();music.start();}
+addEventListener('click',kickMusic);
+addEventListener('keydown',kickMusic);
+
+document.addEventListener('keydown',e=>{
+  if(e.key==='m'||e.key==='M'){
+    if(!/INPUT|TEXTAREA/.test(document.activeElement.tagName))music.toggle();
+  }
+});
 
 sizeCanvas();sizeConfetti();renderLists();requestAnimationFrame(loop);
 connect();
